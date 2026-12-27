@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Robot Janitor</title>
+  <meta name="description" content="A small puzzle game. Steer a robot janitor across a space station room to scrub every dirty tile. Washed floor is slippery, so plan your path.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Robot Janitor">
+  <meta property="og:description" content="Scrub every dirty tile of a space station room. Washed floor is slippery, so plan your path.">
+  <meta property="og:image" content="cover.webp">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="800">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#eef2f6">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="src/style.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <p class="brand" id="brand" hidden>Robot Janitor</p>
+      <div class="tools">
+        <button id="sound" class="btn icon-btn" type="button" aria-pressed="false" aria-label="Mute sound" title="Mute sound (M)">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+            <path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path class="cross" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="menu" class="btn" type="button" hidden>Menu</button>
+      </div>
+    </header>
+
+    <main id="main" class="main">
+    <section id="title" class="screen title" aria-labelledby="title-h">
+      <h1 id="title-h">Robot Janitor</h1>
+      <p class="lede">Scrub every dirty tile, then roll out the door. Washed floor is slippery, so plan your path before you get stuck.</p>
+      <figure class="preview">
+        <canvas id="preview" role="img" aria-label="Map of the chosen room"></canvas>
+        <figcaption id="room-caption">Loading rooms…</figcaption>
+      </figure>
+      <fieldset class="rooms" id="rooms" disabled>
+        <legend>Start in room</legend>
+        <div class="room-grid" id="room-list"></div>
+      </fieldset>
+      <button id="start" class="btn btn-primary" type="button" disabled>Start</button>
+      <p class="note">Best score <strong id="best-title">0</strong>. Move with arrow keys, WASD, a swipe or the pad.</p>
+    </section>
+
+    <section id="play" class="play" hidden aria-label="Game">
+      <div class="hud">
+        <p class="room-label"><span id="hud-room">Room 1</span> <span id="hud-name" class="muted"></span></p>
+        <dl class="stats">
+          <div class="stat battery"><dt>Battery</dt><dd><span id="hud-battery">0</span><span class="meter" aria-hidden="true"><i id="hud-meter"></i></span></dd></div>
+          <div class="stat"><dt>Coins</dt><dd id="hud-coins">0</dd></div>
+          <div class="stat"><dt>Tasks</dt><dd id="hud-tasks">0</dd></div>
+          <div class="stat"><dt>Score</dt><dd id="hud-score">0</dd></div>
+          <div class="stat"><dt>Retries</dt><dd id="hud-retries">0</dd></div>
+        </dl>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="game" role="img" aria-label="The room. The robot moves with arrow keys, a swipe, a tap or the pad."></canvas>
+        <p id="toast" class="toast" role="status" aria-live="polite"></p>
+      </div>
+      <div class="controls">
+        <button id="reset" class="btn" type="button" title="Reset room (R)">Reset room</button>
+        <div class="pad" aria-label="Move the robot" role="group">
+          <button class="btn pad-btn up" type="button" data-dir="up" aria-label="Move up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+          <button class="btn pad-btn left" type="button" data-dir="left" aria-label="Move left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="btn pad-btn down" type="button" data-dir="down" aria-label="Move down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          <button class="btn pad-btn right" type="button" data-dir="right" aria-label="Move right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="end" class="screen end" hidden aria-labelledby="end-title">
+      <h2 id="end-title">Round over</h2>
+      <p id="end-text" class="lede"></p>
+      <dl class="summary">
+        <div><dt>Score</dt><dd id="end-score">0</dd></div>
+        <div><dt>Best</dt><dd id="end-best">0</dd></div>
+        <div><dt>Coins</dt><dd id="end-coins">0</dd></div>
+        <div><dt>Tasks</dt><dd id="end-tasks">0</dd></div>
+      </dl>
+      <button id="again" class="btn btn-primary" type="button">Play again</button>
+      <button id="to-title" class="btn" type="button">Choose a room</button>
+    </section>
+    </main>
+
+    <dialog id="leave" class="dialog" aria-labelledby="leave-title">
+      <form method="dialog">
+        <h2 id="leave-title">Leave this round?</h2>
+        <p>The round ends here. Your score counts toward your best.</p>
+        <div class="dialog-actions">
+          <button class="btn" value="stay" autofocus>Keep cleaning</button>
+          <button class="btn btn-primary" value="leave">Leave round</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+</body>
+</html>

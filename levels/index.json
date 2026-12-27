@@ -1,0 +1,36 @@
+{
+  "levels": [
+    {
+      "id": "supply-closet",
+      "name": "Supply closet"
+    },
+    {
+      "id": "mess-hall",
+      "name": "Mess hall"
+    },
+    {
+      "id": "laundry",
+      "name": "Laundry"
+    },
+    {
+      "id": "greenhouse",
+      "name": "Greenhouse"
+    },
+    {
+      "id": "cargo-bay",
+      "name": "Cargo bay"
+    },
+    {
+      "id": "reactor-ring",
+      "name": "Reactor ring"
+    },
+    {
+      "id": "med-bay",
+      "name": "Med bay"
+    },
+    {
+      "id": "command-deck",
+      "name": "Command deck"
+    }
+  ]
+}

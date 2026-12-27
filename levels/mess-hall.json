@@ -1,0 +1,20 @@
+{
+  "id": "mess-hall",
+  "name": "Mess hall",
+  "battery": 28,
+  "map": [
+    "##########",
+    "#R.......#",
+    "#.######.#",
+    "#........#",
+    "####D#####"
+  ],
+  "coins": [
+    [3, 1],
+    [7, 1],
+    [8, 2],
+    [3, 3],
+    [7, 3]
+  ],
+  "hint": "Washed floor is slippery. Save the tile by the door for last."
+}

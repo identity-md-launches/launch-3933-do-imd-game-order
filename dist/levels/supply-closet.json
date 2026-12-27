@@ -1,0 +1,19 @@
+{
+  "id": "supply-closet",
+  "name": "Supply closet",
+  "battery": 24,
+  "map": [
+    "#########",
+    "#R.....=#",
+    "#=#####.#",
+    "D.......#",
+    "#########"
+  ],
+  "coins": [
+    [3, 1],
+    [6, 1],
+    [3, 3],
+    [6, 3]
+  ],
+  "hint": "Roll onto a dirty tile to scrub it. Then leave by the door."
+}

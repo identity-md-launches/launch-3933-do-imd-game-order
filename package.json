@@ -1,0 +1,17 @@
+{
+  "name": "robot-janitor",
+  "version": "1.0.0",
+  "description": "A browser puzzle game: a tiny robot scrubs a space station, and washed floor is slippery.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "check": "node --check src/main.js && node --check src/room.js && node --check src/levels.js && node --check src/render.js && node --check src/audio.js && node --check tools/build.mjs && node --check tools/validate-level.mjs",
+    "validate": "for f in levels/*.json; do [ \"$f\" = levels/index.json ] || node tools/validate-level.mjs \"$f\" || exit 1; done",
+    "preview": "node tools/serve.mjs dist 4173"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
