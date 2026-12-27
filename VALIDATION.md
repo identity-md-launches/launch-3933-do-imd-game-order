@@ -99,11 +99,62 @@ Open, not fixed:
 
 - Low, `index.html:23`: during play the visible title `h1` is hidden and the header name is a `p`, so
   the play screen has no visible `h1` (its section is labelled "Game").
-- Low, `index.html:64`: the room is a canvas (`role="img"` with a label). Battery, coins, tasks, score,
-  retries and every event are text, but the room layout itself is not available to screen readers.
-  That comes with a visual movement puzzle.
+- Fixed in the revision (was Low, `index.html:64`): the board canvas is now described by text built from
+  the room state (`src/main.js:324` `describeBoard`), with a hidden row/column table.
 - `index.html:11`: `og:image` is the relative `cover.webp`. Some link unfurlers need an absolute URL,
   and the final host is only known after publication.
+
+## Revision: reviewer findings
+
+Eight findings from an independent review were checked against the shipped code (HEAD `b4d9427`,
+extracted to `test/scratch/old`) and against the new source and `dist/`. The test is
+`test/scratch/run.mjs` with the stub DOM `test/scratch/dom.mjs` (scratch, not delivered). It loads
+`src/main.js` with a fake clock, a `fetch` that logs every URL and can hold a response, a counting
+`AudioContext` stub, a counting `PlayToEarn` stub and a stub `dialog` whose `close` event fires
+asynchronously, as in browsers. Each scenario runs in its own Node process.
+
+| Scenario | HEAD (old) | New source | New `dist/` |
+| --- | --- | --- | --- |
+| 1. Fetches before Start; M before any click | 3 failed: `index.json` then `supply-closet.json`, then `command-deck.json` on picking room 8; M twice made 1 AudioContext and 1 oscillator | 9 of 9 | 9 of 9 |
+| 2. Room file held 3 s; board text; pagehide then pageshow (persisted) | 3 failed (no loading text, pad and Reset enabled, Battery 0); the test then stopped at the missing board description | 17 of 17 | 17 of 17 |
+| 3. Room 8 by the reviewer's 48 moves, Menu opened during "Task done" | 1 failed: dialog still open over "Station spotless" | 6 of 6 | 6 of 6 |
+| 4. `blocked.json` listed before room 1 | 3 failed: no warning, round stuck in the blocked room | 3 of 3 | 3 of 3 |
+
+`node tools/validate-level.mjs` on the reviewer's `blocked.json` now prints `The robot start has no
+reachable floor.` and exits 1. A map with battery 2 and 5 dirt prints the battery rule and exits 1. All 8
+shipped levels still print `ok`. After the changes: `npm run check` exited 0, `npm run validate`
+printed `ok` 8 times, `npm run build` printed `built dist/ with 8 levels, 89179 bytes`, and `cmp`
+showed `dist/` matches the source.
+
+Fixes, by file:
+
+- `src/levels.js:116`: `checkLevel` rejects an `R` with no `.` or `=` next to it, with the requested
+  message. `src/levels.js:143` also runs the game's own `deadEnd` on the opening position, so a start
+  that cannot reach dirt, or a battery below the dirt plus one, is refused too. The build, the validator
+  and the game all use this check, so play skips such a room.
+- `src/main.js:138`, `index.html:41`: the menu shows `cover.webp` and a caption taken from the index entry.
+  Room files are fetched only by `loadRoom` after Start.
+- `src/main.js:233` `setLoading`: clears the board, shows "Loading room…" in the stage status, shows
+  Battery as "–" and disables the pad and Reset until the room is ready or loading fails. Menu stays usable.
+- `src/main.js:293`, `:586`: when a win or loss becomes final, the leave dialog closes and Play again
+  gets focus. The dialog's close handler does nothing once the screen is no longer play.
+- `src/main.js:600`: on `pageshow` with `persisted`, an inactive play screen returns to the room picker
+  and refreshes the best score. The single `end` stays on `pagehide`.
+- `index.html:39`: the how-to is now one sentence, as the reviewer proposed.
+- `src/style.css:296`: in short landscape the toast gets its own 29px row above the board, and the
+  canvas fills the space below, so it cannot cover a coin. This was checked against the CSS and its
+  numbers only (14px x 1.5 line + 2 x 4px padding). Rendering was not checked, for the reason below.
+- `src/main.js:324`, `index.html:65`: the board is labelled "Room board" and described by generated
+  text plus a hidden table. Scenario 2 confirms the text changes from "column 2, row 2 … 13 of 13" to
+  "column 4, row 2. 11 of 13 dirty tiles left" after two Right moves.
+- `src/main.js:568`: M changes the mute state at any time but plays its tone only if a click has
+  already unlocked audio. The first Start or speaker click (including Enter or Space on them) stays
+  the audio activation.
+
+Still not performed in the revision: the design probe and every rendered check. The probe printed that
+Playwright is not installed. The cached Chromium headless shell is missing `libglib-2.0`, `libgobject-2.0`
+and `libnspr4`, and the disk has about 3 MB free, so neither can be added. No typecheck was run, because
+TypeScript is not installed.
 
 ## Completion
 

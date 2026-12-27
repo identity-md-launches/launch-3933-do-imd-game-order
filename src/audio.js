@@ -12,6 +12,8 @@ export function setMuted(value) {
   if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : 0.5, ctx.currentTime, 0.02);
 }
 export const isMuted = () => muted;
+/** True once a click has created the audio context. */
+export const isUnlocked = () => ctx !== null;
 
 /** Call from a user gesture. */
 export function unlock() {

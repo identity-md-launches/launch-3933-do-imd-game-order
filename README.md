@@ -29,7 +29,10 @@ beyond its own files. It works at a gateway subpath or under any folder.
 | Leave the round | Escape, then Leave round | Menu button, then Leave round | Menu button |
 | Start, play again | Tab to the button, Enter | Start / Play again | Start / Play again |
 
-Sound effects are made in code with Web Audio. Nothing plays before your first click or key press.
+Sound effects are made in code with Web Audio. Nothing plays before your first click: pressing M
+before that changes the setting silently. With a screen reader, focus the room board: its description
+names the robot's tile, the dirt left, the door, the coins and where each move ends, and a hidden
+table lists every tile by row and column.
 
 ## Install, preview and rebuild
 
@@ -83,7 +86,7 @@ each room's task once, so repeating a move or waiting earns nothing. A full run 
 
 Results, the Better Interface review and limitations are in [VALIDATION.md](VALIDATION.md). In short:
 the build, the level validator, syntax checks and a scripted play-through of every room (run against
-`dist/` in Node with a stand-in DOM) passed. No browser could start on the build machine, so rendered
+`dist/` in Node with a stand-in DOM) passed, and a revision test covers the eight reviewer findings (see VALIDATION.md). No browser could start on the build machine, so rendered
 checks (screenshots, the design probe, real touch and WebKit) were not performed.
 
 ## License

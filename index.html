@@ -36,9 +36,9 @@
     <main id="main" class="main">
     <section id="title" class="screen title" aria-labelledby="title-h">
       <h1 id="title-h">Robot Janitor</h1>
-      <p class="lede">Scrub every dirty tile, then roll out the door. Washed floor is slippery, so plan your path before you get stuck.</p>
+      <p class="lede">Scrub every dirty tile and reach the door while planning around slides on washed floor.</p>
       <figure class="preview">
-        <canvas id="preview" role="img" aria-label="Map of the chosen room"></canvas>
+        <img id="preview" src="cover.webp" width="1280" height="800" alt="The robot janitor in a station room with dirty and washed tiles, coins and a door">
         <figcaption id="room-caption">Loading rooms…</figcaption>
       </figure>
       <fieldset class="rooms" id="rooms" disabled>
@@ -61,8 +61,16 @@
         </dl>
       </div>
       <div class="stage" id="stage">
-        <canvas id="game" role="img" aria-label="The room. The robot moves with arrow keys, a swipe, a tap or the pad."></canvas>
         <p id="toast" class="toast" role="status" aria-live="polite"></p>
+        <canvas id="game" role="img" aria-label="Room board" aria-describedby="board-desc"></canvas>
+        <div class="sr">
+          <p id="board-desc"></p>
+          <table>
+            <caption>Room map, row by row</caption>
+            <thead><tr id="board-head"></tr></thead>
+            <tbody id="board-body"></tbody>
+          </table>
+        </div>
       </div>
       <div class="controls">
         <button id="reset" class="btn" type="button" title="Reset room (R)">Reset room</button>

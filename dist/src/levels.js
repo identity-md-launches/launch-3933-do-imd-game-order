@@ -1,6 +1,7 @@
 // @ts-check
 // Level rules shared by the game (browser) and tools/validate-level.mjs (Node).
 // Keep this file free of browser and Node APIs so both can import it.
+import { createRoom, deadEnd } from "./room.js";
 
 /**
  * @typedef {{ id: string, name: string, battery: number, map: string[], coins: [number, number][], hint?: string }} Level
@@ -106,6 +107,15 @@ export function checkLevel(data, expectedId) {
     }
   }
 
+  // The robot needs at least one tile it can roll onto at the start: a dirty tile or a mat.
+  // R is never on the edge, so its four neighbours are inside the map.
+  const ry = rows.findIndex((r) => r.includes("R"));
+  const rx = rows[ry].indexOf("R");
+  const roll = (/** @type {number} */ x, /** @type {number} */ y) => ".=".includes(rows[y][x]);
+  if (!roll(rx - 1, ry) && !roll(rx + 1, ry) && !roll(rx, ry - 1) && !roll(rx, ry + 1)) {
+    return fail("The robot start has no reachable floor.");
+  }
+
   const coins = d.coins;
   if (!Array.isArray(coins) || coins.length > LIMITS.maxCoins) return fail(`"coins" must be a list of at most ${LIMITS.maxCoins} [column, row] pairs`);
   const seen = new Set();
@@ -129,6 +139,10 @@ export function checkLevel(data, expectedId) {
     coins: /** @type {[number, number][]} */ (coins.map((c) => [c[0], c[1]])),
   };
   if (typeof d.hint === "string") level.hint = d.hint;
+  // Play the opening position with the game's own rules: a room that is lost before the first move is refused.
+  const why = deadEnd(createRoom(level));
+  if (why === "battery") return fail(`"battery" must be at least the dirty tiles plus one (${dirt + 1}) to finish this map`);
+  if (why === "stuck") return fail("the robot cannot reach any dirty tile from its start");
   return { ok: true, level };
 }
 

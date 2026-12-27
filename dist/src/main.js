@@ -1,8 +1,8 @@
 // @ts-check
 import { checkIndex, checkLevel } from "./levels.js";
-import { createRoom, move, deadEnd } from "./room.js";
+import { createRoom, move, deadEnd, simulate, T, DIR_LIST } from "./room.js";
 import { drawRoom, layout } from "./render.js";
-import { sfx, unlock, setMuted, isMuted } from "./audio.js";
+import { sfx, unlock, setMuted, isMuted, isUnlocked } from "./audio.js";
 
 /** @typedef {import("./levels.js").Level} Level */
 /** @typedef {import("./levels.js").IndexEntry} IndexEntry */
@@ -20,13 +20,15 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const el = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const ui = {
   brand: el("brand"), sound: el("sound"), menu: el("menu"),
-  title: el("title"), preview: /** @type {HTMLCanvasElement} */ (el("preview")), caption: el("room-caption"),
+  title: el("title"), caption: el("room-caption"),
   rooms: /** @type {HTMLFieldSetElement} */ (el("rooms")), roomList: el("room-list"),
   start: /** @type {HTMLButtonElement} */ (el("start")), bestTitle: el("best-title"),
   play: el("play"), stage: el("stage"), canvas: /** @type {HTMLCanvasElement} */ (el("game")), toast: el("toast"),
   hudRoom: el("hud-room"), hudName: el("hud-name"), hudBattery: el("hud-battery"), hudMeter: el("hud-meter"),
   hudCoins: el("hud-coins"), hudTasks: el("hud-tasks"), hudScore: el("hud-score"), hudRetries: el("hud-retries"),
   reset: /** @type {HTMLButtonElement} */ (el("reset")),
+  pad: /** @type {HTMLButtonElement[]} */ (Array.from(document.querySelectorAll(".pad-btn"))),
+  boardDesc: el("board-desc"), boardHead: el("board-head"), boardBody: el("board-body"),
   end: el("end"), endTitle: el("end-title"), endText: el("end-text"),
   endScore: el("end-score"), endBest: el("end-best"), endCoins: el("end-coins"), endTasks: el("end-tasks"),
   again: el("again"), toTitle: el("to-title"),
@@ -131,22 +133,11 @@ async function loadIndex() {
   selectRoom(0);
 }
 
+// The menu reads only levels/index.json. Room files are fetched by loadRoom() after Start.
 /** @param {number} i */
-async function selectRoom(i) {
+function selectRoom(i) {
   selected = i;
   ui.caption.textContent = `Room ${i + 1}: ${entries[i].name}`;
-  const level = await getLevel(i);
-  if (selected !== i) return;
-  if (!level) ui.caption.textContent = `Room ${i + 1}: ${entries[i].name} cannot be played and will be skipped.`;
-  drawPreview(level);
-}
-
-/** @param {Level | null} level */
-function drawPreview(level) {
-  const c = fitCanvas(ui.preview);
-  if (!c) return;
-  c.ctx.clearRect(0, 0, c.w, c.h);
-  if (level) drawRoom(c.ctx, createRoom(level), { width: c.w, height: c.h, still: true });
 }
 
 /** @param {HTMLCanvasElement} canvas */
@@ -180,7 +171,6 @@ function show(name) {
 function showTitle() {
   show("title");
   ui.bestTitle.textContent = String(best);
-  getLevel(selected).then((lv) => { if (screen === "title") drawPreview(lv); });
   const checked = /** @type {HTMLInputElement | null} */ (ui.roomList.querySelector("input:checked"));
   (checked ?? ui.start).focus();
 }
@@ -203,6 +193,8 @@ async function loadRoom(i) {
   anim = null;
   queued = null;
   particles = [];
+  room = null;
+  setLoading(true, i);
   const r = round;
   let idx = i;
   /** @type {Level | null} */
@@ -214,6 +206,7 @@ async function loadRoom(i) {
   }
   if (round !== r || !r.active) return;
   if (!level) {
+    setLoading(false);
     finishRound(r.tasks > 0 ? "won" : "lost", r.tasks > 0 ? "" : "No playable rooms are left after this one.");
     return;
   }
@@ -225,10 +218,40 @@ async function loadRoom(i) {
   facing = 0;
   ui.hudRoom.textContent = `Room ${idx + 1}`;
   ui.hudName.textContent = level.name;
+  setLoading(false);
   updateHud();
   toast(level.hint ?? `Room ${idx + 1}: ${level.name}`, 3200);
   busy = false;
   ui.canvas.focus({ preventScroll: true });
+}
+
+/**
+ * While a room file loads: empty board, "Loading room…" in the stage status, no battery value,
+ * movement and Reset disabled. Menu stays usable.
+ * @param {boolean} on @param {number} [i] index of the room being loaded
+ */
+function setLoading(on, i = 0) {
+  ui.play.classList.toggle("loading", on);
+  ui.pad.forEach((b) => { b.disabled = on; });
+  if (!on) return;
+  ui.reset.disabled = true;
+  const c = fitCanvas(ui.canvas);
+  if (c) c.ctx.clearRect(0, 0, c.w, c.h);
+  ui.hudRoom.textContent = `Room ${i + 1}`;
+  ui.hudName.textContent = entries[i]?.name ?? "";
+  ui.hudBattery.textContent = "–";
+  ui.hudMeter.style.transform = "scaleX(0)";
+  ui.hudBattery.closest(".battery")?.classList.remove("low");
+  if (round) {
+    ui.hudCoins.textContent = String(round.coins);
+    ui.hudTasks.textContent = String(round.tasks);
+    ui.hudScore.textContent = String(round.banked + round.roomPoints);
+    ui.hudRetries.textContent = String(round.retries);
+  }
+  ui.boardDesc.textContent = "Loading room…";
+  ui.boardHead.replaceChildren();
+  ui.boardBody.replaceChildren();
+  toast("Loading room…", 0);
 }
 
 function resetRoom() {
@@ -266,6 +289,8 @@ function finishRound(kind, why = "") {
   ui.endBest.textContent = String(best);
   ui.endCoins.textContent = String(round.coins);
   ui.endTasks.textContent = String(round.tasks);
+  // The result is final: a leave question no longer applies, so it must not cover the results.
+  if (ui.leave.open) ui.leave.close("stay");
   show("end");
   if (kind === "won") sfx.win();
   ui.again.focus();
@@ -281,14 +306,64 @@ function updateHud() {
   ui.hudScore.textContent = String(round.banked + round.roomPoints);
   ui.hudRetries.textContent = String(round.retries);
   ui.reset.disabled = round.retries <= 0;
+  describeBoard();
 }
 
-/** @param {string} text @param {number} [ms] */
+/** @param {number} k */
+function tileText(k) {
+  if (!room) return "";
+  const t = room.grid[k];
+  let s = t === T.WALL ? "wall" : t === T.DIRT ? "dirt" : t === T.WASHED ? "washed floor" : t === T.MAT ? "mat"
+    : t === T.DOOR ? (room.dirtLeft > 0 ? "door, shut" : "door, open") : "outside";
+  if (room.coins.has(k)) s += ", coin";
+  if (k === room.y * room.w + room.x) s = `robot on ${s}`;
+  return s;
+}
+
+/** Text version of the board for screen readers, built from the same state as the HUD. */
+function describeBoard() {
+  if (!room) return;
+  const r = room;
+  const where = (/** @type {number} */ x, /** @type {number} */ y) => `column ${x + 1}, row ${y + 1}`;
+  const moves = DIR_LIST.map((d) => {
+    const sim = simulate(r, d);
+    if (!sim) return `${d}: blocked`;
+    const end = tileText(sim.y * r.w + sim.x);
+    return sim.path.length > 1 ? `${d}: slides ${sim.path.length} tiles to ${where(sim.x, sim.y)}, ${end}` : `${d}: ${end}`;
+  });
+  const coins = [...r.coins].map((k) => where(k % r.w, Math.floor(k / r.w)));
+  ui.boardDesc.textContent = [
+    `Robot at ${where(r.x, r.y)}.`,
+    `${r.dirtLeft} of ${r.dirtTotal} dirty tiles left. Battery ${r.battery}.`,
+    `Door ${r.dirtLeft > 0 ? "shut" : "open"}.`,
+    coins.length ? `Coins at ${coins.join("; ")}.` : "No coins left.",
+    `Moves: ${moves.join("; ")}.`,
+  ].join(" ");
+  const th = (/** @type {string} */ text, /** @type {string} */ scope) => {
+    const c = document.createElement("th");
+    c.scope = scope;
+    c.textContent = text;
+    return c;
+  };
+  ui.boardHead.replaceChildren(th("Row", "col"), ...Array.from({ length: r.w }, (_, x) => th(`Column ${x + 1}`, "col")));
+  ui.boardBody.replaceChildren(...Array.from({ length: r.h }, (_, y) => {
+    const tr = document.createElement("tr");
+    tr.append(th(`Row ${y + 1}`, "row"));
+    for (let x = 0; x < r.w; x++) {
+      const td = document.createElement("td");
+      td.textContent = tileText(y * r.w + x);
+      tr.append(td);
+    }
+    return tr;
+  }));
+}
+
+/** @param {string} text @param {number} [ms] how long to show it; 0 keeps it until the next message */
 function toast(text, ms = 2200) {
   ui.toast.textContent = text;
   ui.toast.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => ui.toast.classList.remove("show"), ms);
+  if (ms > 0) toastTimer = window.setTimeout(() => ui.toast.classList.remove("show"), ms);
 }
 
 // ---------- Moves ----------
@@ -452,7 +527,7 @@ const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: 
 
 window.addEventListener("keydown", (e) => {
   if (ui.leave.open || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.key === "m" || e.key === "M") { toggleMute(); return; }
+  if (e.key === "m" || e.key === "M") { toggleMute(true); return; }
   if (screen !== "play") return;
   const dir = KEYS[e.key];
   if (dir) { e.preventDefault(); tryMove(dir); return; }
@@ -489,11 +564,14 @@ document.querySelectorAll(".pad-btn").forEach((b) => {
   b.addEventListener("click", () => tryMove(/** @type {Dir} */ (/** @type {HTMLElement} */ (b).dataset.dir)));
 });
 
-function toggleMute() {
+/** @param {boolean} [fromKey] the M shortcut: never the first sound, so it plays only once a click has unlocked audio */
+function toggleMute(fromKey = false) {
   setMuted(!isMuted());
   store.set(MUTE_KEY, isMuted() ? "1" : "0");
   ui.sound.setAttribute("aria-pressed", String(isMuted()));
-  if (!isMuted()) { unlock(); sfx.click(); }
+  if (isMuted()) return;
+  if (!fromKey) unlock();
+  if (isUnlocked()) sfx.click();
 }
 
 function askLeave() {
@@ -502,9 +580,10 @@ function askLeave() {
   ui.leave.showModal();
 }
 
-ui.sound.addEventListener("click", toggleMute);
+ui.sound.addEventListener("click", () => toggleMute());
 ui.menu.addEventListener("click", askLeave);
 ui.leave.addEventListener("close", () => {
+  if (screen !== "play") return; // the round already ended and its results are showing
   if (ui.leave.returnValue === "leave") {
     finishRound("left");
     showTitle();
@@ -517,10 +596,12 @@ ui.again.addEventListener("click", () => { selected = round?.startIdx ?? selecte
 ui.toTitle.addEventListener("click", () => { sfx.click(); showTitle(); });
 ui.reset.addEventListener("click", manualReset);
 window.addEventListener("pagehide", () => { if (round?.active) finishRound("left"); });
-
-new ResizeObserver(() => {
-  if (screen === "title") getLevel(selected).then((lv) => { if (screen === "title") drawPreview(lv); });
-}).observe(ui.preview);
+// Back from the back-forward cache: a round reported as ended at pagehide cannot take moves, so return to the picker.
+window.addEventListener("pageshow", (e) => {
+  if (!e.persisted || screen !== "play" || round?.active) return;
+  if (ui.leave.open) ui.leave.close("stay");
+  showTitle();
+});
 
 ui.canvas.tabIndex = 0;
 setMuted(store.get(MUTE_KEY) === "1");

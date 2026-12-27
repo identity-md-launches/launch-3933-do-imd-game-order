@@ -66,14 +66,20 @@ dialog (`--radius`), 8px for buttons, stats and the toast (`--radius-small`). Co
   toggle (`.icon-btn`, `aria-pressed`, speaker with waves or a cross) and Menu (play only).
 - **Button** (`.btn`): white, 1px `--line` border, 600 weight; `.btn-primary` is accent-filled. Hover
   only on hover-capable pointers, 1px press nudge, 3px accent focus ring with 2px offset.
-- **Title screen** (`.screen.title`): `h1`, one-sentence lede, room preview canvas with caption, room
-  picker, full-width Start, a note with best score and the controls.
+- **Title screen** (`.screen.title`): `h1`, one-sentence lede, a preview picture (`cover.webp`,
+  `object-fit: contain`) with a caption naming the chosen room from `levels/index.json`, room
+  picker, full-width Start, a note with best score and the controls. The menu fetches no room file.
 - **Room picker** (`.rooms` fieldset, `.room-grid`): native radio inputs drawn as numbered 44px tiles;
   each has a hidden ": room name" for screen readers; the chosen one is accent-filled.
 - **HUD** (`.hud`): room number and name, then five stats on white tiles (Battery with a meter, Coins,
   Tasks, Score, Retries). Battery turns `--danger` when it is within 4 moves of the dirt left.
 - **Stage** (`.stage`): the room canvas, scaled to fit whole tiles, focusable, with `touch-action:
   none` for swipes. A **toast** (`role="status"`) shows hints, task done, dead-end and reset messages.
+  The canvas is labelled "Room board" and described by a visually hidden summary (robot position,
+  dirt left, battery, door state, coin positions, where each of the four moves ends) plus a hidden
+  table of every tile by row and column. Both are rebuilt with the HUD after every move.
+- **Loading state** (`.play.loading`): while a room file loads, the board is cleared, the toast says
+  "Loading room…", Battery shows "–" in muted ink, and the pad and Reset are disabled. Menu stays usable.
 - **Controls** (`.controls`): Reset room button and a four-button direction pad (`role="group"`,
   each button labelled "Move up" and so on).
 - **End screen** (`.screen.end`): result heading, one line of what happened, a four-tile summary
@@ -86,14 +92,17 @@ dialog (`--radius`), 8px for buttons, stats and the toast (`--radius-small`). Co
 - The app is a fixed full-window column (`.app`, `position: fixed; inset: 0`) with safe-area padding;
   `html` and `body` never scroll. Title and end screens scroll inside themselves only if the window
   is shorter than their content.
-- Title and end screens are one centered column, max 560px. The preview canvas flexes between 150
+- Title and end screens are one centered column, max 560px. The preview picture flexes between 150
   and 340px tall, so the name, sentence, picker and Start fit a 360 x 640 phone.
 - Play, narrow: HUD on top (the stats wrap below the room name when space runs out), room canvas
   fills the remaining height, Reset and the pad sit underneath for thumbs.
 - Play, at least 900px wide and 520px tall: a two-column grid; the pad and Reset move to the right of
   the room so the room gets the full height. Max width 1100px.
 - Short landscape (height 519px or less): same two-column play layout with a smaller pad and a
-  tighter header; the title screen splits into two columns with the preview on the left.
+  tighter header; the title screen splits into two columns with the preview on the left. The stage
+  becomes a grid: the toast sits in its own reserved row (one line, 29px, kept when it fades) above
+  the board, so the message never covers a tile or coin. On other layouts the toast floats over the
+  top of the board.
 - The room is drawn at device pixel ratio (capped at 2) and re-fit on every frame, so resizing and
   rotating keep whole tiles.
 

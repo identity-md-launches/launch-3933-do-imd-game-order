@@ -55,7 +55,14 @@ No other fields are allowed; an unknown field fails the check, so typos do not s
 | ` ` (space) | Outside the room; works like a wall and is drawn as background |
 
 More rules: the map needs 1 to 120 dirty tiles, and the outer edge may only hold `#`, `D` or space,
-so the robot can never leave the map.
+so the robot can never leave the map. The checker also plays the opening position with the game's own
+rules, so a room that is lost before the first move is refused:
+
+- At least one of the four tiles next to `R` must be `.` or `=`; otherwise it fails with
+  `The robot start has no reachable floor.`
+- `battery` must be at least the number of dirty tiles plus one.
+- From `R`, some sequence of moves must reach a dirty tile (for example, a start on a mat island that
+  touches no dirt fails).
 
 ### Complete example: `levels/laundry.json`
 
